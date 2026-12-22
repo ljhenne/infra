@@ -47,7 +47,7 @@ Total baseline: **~$8.57/mo** (excluding egress or optional add-ons).
 
 ## Per-App Ownership
 
-This repository strictly manages the shared Cloud SQL instance (`ljhenne-db:us-central1:ljhenne-shared-pg`). Each application repository (for example, `hennegram`) owns its own:
+This repository strictly manages the shared Cloud SQL instance (`ljhenne-db:us-central1:ljhenne-shared-pg`). Each application repository (for example, `my-app`) owns its own:
 
 - Logical database on the shared instance
 - Application database role/user and password
