@@ -52,3 +52,29 @@ Re-run the same script with new `DB_NAME` and `DB_USER` values. Existing project
 ```bash
 DB_NAME=myapp DB_USER=myapp_app ./scripts/bootstrap_shared_db.sh
 ```
+
+## Cloud Run App Deploy
+
+`scripts/deploy_cloud_run_app.sh` idempotently deploys a Cloud Run service from local source and wires it to the shared Cloud SQL instance across projects via Secret Manager (`DATABASE_URL`).
+
+Preview commands without mutating GCP:
+
+```bash
+./scripts/deploy_cloud_run_app.sh --dry-run
+```
+
+Deploy the default `hennegram` service:
+
+```bash
+./scripts/deploy_cloud_run_app.sh
+```
+
+On the first run (when the secret has no enabled version), the script prompts silently for the database password and writes the Cloud SQL Unix-socket `DATABASE_URL` directly into Secret Manager. Re-runs skip existing APIs, service account, IAM bindings, and secret versions, and deploy the latest source with `--min-instances=0`, `--max-instances=1`, and `--memory=512Mi`.
+
+Deploy another app by overriding environment variables:
+
+```bash
+APP_PROJECT=myapp SERVICE_NAME=myapp APP_SOURCE="$HOME/Git/github.com/ljhenne/myapp" \
+  DB_NAME=myapp DB_USER=myapp_app SECRET_NAME=myapp-database-url \
+  ./scripts/deploy_cloud_run_app.sh
+```
