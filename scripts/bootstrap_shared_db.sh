@@ -9,8 +9,6 @@ DB_VERSION="${DB_VERSION:-POSTGRES_16}"
 TIER="${TIER:-db-f1-micro}"
 STORAGE_TYPE="${STORAGE_TYPE:-HDD}"
 STORAGE_SIZE="${STORAGE_SIZE:-10GB}"
-DB_NAME="${DB_NAME:-hennegram}"
-DB_USER="${DB_USER:-hennegram_app}"
 BILLING_ACCOUNT="${BILLING_ACCOUNT:-}"
 
 DRY_RUN=false
@@ -19,8 +17,8 @@ usage() {
   cat <<EOF
 Usage: $(basename "$0") [--dry-run] [-h|--help]
 
-Idempotently bootstrap a shared Cloud SQL PostgreSQL instance, database, and app user.
-Re-run with different DB_NAME and DB_USER environment variables to add another app database.
+Idempotently bootstrap the shared Cloud SQL PostgreSQL instance.
+Per-app databases, roles, and Cloud Run deploys belong in each app repo.
 
 Options:
   --dry-run   Print gcloud commands without querying or mutating GCP
@@ -35,8 +33,6 @@ Environment overrides:
   TIER            (default: $TIER)
   STORAGE_TYPE    (default: $STORAGE_TYPE)
   STORAGE_SIZE    (default: $STORAGE_SIZE)
-  DB_NAME         (default: $DB_NAME)
-  DB_USER         (default: $DB_USER)
   BILLING_ACCOUNT (optional; linked if provided and billing is not yet enabled)
 EOF
 }
@@ -140,50 +136,5 @@ else
   echo "Cloud SQL instance '$INSTANCE_NAME' already exists; skipping."
 fi
 
-# 5. Database
-if [[ "$DRY_RUN" == "true" ]] || ! gcloud_query sql databases describe "$DB_NAME" \
-  --instance="$INSTANCE_NAME" \
-  --project="$PROJECT_ID" >/dev/null 2>&1; then
-  echo "Creating database '$DB_NAME' on '$INSTANCE_NAME'..."
-  run gcloud --configuration="$CONFIG" sql databases create "$DB_NAME" \
-    --instance="$INSTANCE_NAME" \
-    --project="$PROJECT_ID"
-else
-  echo "Database '$DB_NAME' already exists; skipping."
-fi
-
-# 6. User
-user_exists=""
-if [[ "$DRY_RUN" == "false" ]]; then
-  user_exists="$(gcloud_query sql users list \
-    --instance="$INSTANCE_NAME" \
-    --project="$PROJECT_ID" \
-    --filter="name=$DB_USER" \
-    --format='value(name)' 2>/dev/null || true)"
-fi
-
-if [[ "$DRY_RUN" == "true" ]]; then
-  echo "Creating user '$DB_USER' on '$INSTANCE_NAME'..."
-  printf '[dry-run] DB_PASSWORD="$(openssl rand -hex 24)"\n'
-  run gcloud --configuration="$CONFIG" sql users create "$DB_USER" \
-    --instance="$INSTANCE_NAME" \
-    --project="$PROJECT_ID" \
-    --password='<generated-password>'
-elif [[ -z "$user_exists" ]]; then
-  echo "Creating user '$DB_USER' on '$INSTANCE_NAME'..."
-  DB_PASSWORD="$(openssl rand -hex 24)"
-  gcloud_query sql users create "$DB_USER" \
-    --instance="$INSTANCE_NAME" \
-    --project="$PROJECT_ID" \
-    --password="$DB_PASSWORD"
-  echo
-  echo "Created user '$DB_USER'. Save this password now (it will not be shown again):"
-  echo "  DB_PASSWORD=$DB_PASSWORD"
-else
-  echo "User '$DB_USER' already exists; skipping password generation."
-fi
-
 echo
 echo "Connection name: ${PROJECT_ID}:${REGION}:${INSTANCE_NAME}"
-echo "Database:        ${DB_NAME}"
-echo "User:            ${DB_USER}"

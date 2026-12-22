@@ -19,7 +19,7 @@ gcloud --configuration=personal billing accounts list
 
 ## Shared Cloud SQL Bootstrap
 
-`scripts/bootstrap_shared_db.sh` idempotently provisions a shared PostgreSQL 16 instance (`ljhenne-shared-pg`) in project `ljhenne-db` (`us-central1`) along with an application database and user.
+`scripts/bootstrap_shared_db.sh` idempotently provisions and verifies the shared PostgreSQL 16 instance (`ljhenne-shared-pg`) in project `ljhenne-db` (`us-central1`) and enables `sqladmin.googleapis.com`.
 
 Preview commands without mutating GCP:
 
@@ -27,13 +27,13 @@ Preview commands without mutating GCP:
 ./scripts/bootstrap_shared_db.sh --dry-run
 ```
 
-Run for the default `hennegram` database and user:
+Run to create or verify the shared instance:
 
 ```bash
 BILLING_ACCOUNT="<BILLING_ACCOUNT_ID>" ./scripts/bootstrap_shared_db.sh
 ```
 
-`BILLING_ACCOUNT` is only needed on the first run if billing is not yet linked to `ljhenne-db`. A random password (`openssl rand -hex 24`) is generated and printed only when creating a new user; re-running leaves existing users untouched.
+`BILLING_ACCOUNT` is only needed on the first run if billing is not yet linked to `ljhenne-db`.
 
 ### Cost Floor (~$8.57/mo)
 
@@ -45,10 +45,11 @@ The default instance configuration targets the lowest steady-state Cloud SQL cos
 
 Total baseline: **~$8.57/mo** (excluding egress or optional add-ons).
 
-### Adding Future App Databases
+## Per-App Ownership
 
-Re-run the same script with new `DB_NAME` and `DB_USER` values. Existing project, API, and instance checks will be skipped and only the new database and user will be created:
+This repository strictly manages the shared Cloud SQL instance (`ljhenne-db:us-central1:ljhenne-shared-pg`). Each application repository (for example, `my-app`) owns its own:
 
-```bash
-DB_NAME=myapp DB_USER=myapp_app ./scripts/bootstrap_shared_db.sh
-```
+- Logical database on the shared instance
+- Application database role/user and password
+- Secret Manager secret (e.g., `DATABASE_URL`)
+- Cloud Run service account, IAM bindings, and deployment scripts
